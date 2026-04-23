@@ -1,0 +1,184 @@
+---
+title: "EquiSelect"
+author: "Prades et al."
+output: 
+  pdf_document: 
+    latex_engine: xelatex
+---
+
+```{r NB Model, echo=FALSE, message=FALSE, warning=FALSE}
+library(dplyr)
+library(tm)
+library(SnowballC)
+library(naivebayes)
+library(caret)
+library(knitr)
+
+
+set.seed(123)
+text_data <- data.frame(
+  text = c(
+    "Despite juggling several low-wage jobs, the household still falls short of affording food, utilities, and school needs, indicating extreme economic hardship.",
+    "The applicant has no stable job.",
+    "The father is a construction worker earning below minimum wage.",
+    "Households regularly borrow money from sari-sari stores or neighbors to meet daily needs.",
+    "Households report skipping check-ups or medication for lack of money.",
+    "The family cannot afford medical care, sacrificing their health to cover only food and children’s school costs due to poverty.",
+    "Mothers in the household living below the family living wage are working hard since their husband are dysfunctional.",
+    "The family cannot afford to buy basic necessities.",
+    "The family eats only once or twice a day due to poverty.",
+    "The household lives in an informal settlement.",
+    "The applicant is unable to provide school supplies, uniforms, or fare for their children, resulting in missed school days.",
+    "The household has no access to health care services.",
+    "The parents find alternative or improvised ways to support their children’s schooling.",
+    "The applicant's income is entirely consumed by debts and food expenses.",
+    "The applicant is employed as a domestic helper earning below minimum wage, without benefits or job security.",
+    "The household earns below ₱26000 monthly, below the family living wage, and cannot consistently afford food, school expenses, or medicine.
+",
+    "The household does not own any land or property.",
+    "The children often miss school due to lack of fare and food.",
+    "The family's income is inconsistent and insufficient for basic needs.",
+    "Due to financial stress, the households experience mental health issues like stress, sleeplessness and suicidal thoughts.",
+    "The family lives in a small space in an overcrowded house.",
+    "The family borrows money to buy rice or food.",
+    "Due to low and irregular income, the family regularly receives disconnection notices and struggles to pay electricity on time.",
+    "The applicant’s family lost income or property due to a recent typhoon or flood and has not received adequate recovery assistance.",
+    "The family depends on a small sari-sari store with minimal daily sales, insufficient to meet all household needs.",
+    "The family home is made of light materials and is vulnerable in storms.",
+    "The applicant's earn income by doing laundry.",
+    "The family have to skip meals.",
+    "The applicant's husband is a fisherman with low seasonal catch.",
+    "The children do not attend school due to financial problem.",
+    "The applicant has outstanding hospital debts and no access to health insurance, making healthcare inaccessible during emergencies.",
+    "The applicant's children help sell item to have a money.",
+    "The applicant's children do not have any vitamins because of a lack of money.",
+    "The family regularly borrows money or buys on credit because their monthly income cannot cover their essential expenses.",
+    "The family resides in an unsafe shelter built from scavenged materials, with no secure walls or roof, posing serious risk to health and safety.",
+    "The applicant lacks of access to proper livelihood programs.",
+    "The family has no access to a toilet inside the house.",
+    "Severe food insecurity forces the family to eat rice with soy sauce or salt daily, with no access to vegetables, meat, or fish.",
+    "The household relies on government relief or ayuda during crises.",
+    "The household’s children show signs of malnutrition or low weight due to consistent lack of nutritious meals.",
+    "The applicant is a solo parent with no steady income.",
+    "The applicant sells street food or small items with very minimal profit.",
+    "The household lacks access to clean, potable water, relying on unsafe or distant sources for daily use.",
+    "The applicant works as a caretaker in a relative’s house in exchange for a place to stay.",
+    "The applicant is unemployed and caring for a child with disability.",
+    "The applicant is unable to pay school projects or contributions.",
+    "Even while sick, the main provider continues working, unable to rest or get medical care due to lack of money.",
+    "The applicant is a member of low-income household yet do not receive any government assistance/subsidiaries",
+    "The applicant seeks assistance from public officials, especially when it comes to emergencies.",
+  
+      "The applicant has a stable job or full time.",
+    "The applicant operates multiple small businesses, generating enough regular income to cover daily needs without aid.",
+    "The household is debt free and financial stable.",
+    "The family owns a vehicle.",
+    "The children have access to tables and WI-FI for online learning.",
+    "The household owns land and any property.",
+    "The applicant is employed full time in a government agency.",
+    "The household has access to private health care and insurance.",
+    "An applicant with bad habits (gambling).",
+    "The applicant manage their daily needs.",
+    "The applicant has two stable pension sources, providing consistent and sufficient income to meet daily needs without external assistance.",
+    "The family has children enrolled in a private school.",
+    "The family pays tuition fees in a full without scholarship aid.",
+    "The family is financially prepared for emergencies and education plans.",
+    "The family consistently provides daily school allowance, uniforms, and school needs without financial strain.",
+    "The household earns a combined income of ₱15,000–₱20,000 per month, which they consider manageable for their needs.",
+    "The family has stable dual-income sources (e.g., sari-sari store + construction work) and doesn’t regularly rely on aid.",
+    "The applicant owns and operates a tricycle or ebike, used regularly for income.",
+    "The respondent previously worked in formal employment (e.g., accounting clerk), showing some career opportunity and skills.",
+    "The household has a working refrigerator and freezer used for home business, suggesting access to electricity and appliances.",
+    "The family can pay for private healthcare when needed, even if on a tight budget.",
+    "Children are consistently attending school without missing meals or days, indicating educational stability.",
+    "They are able to take care of their own needs without requesting government aid, even during medical emergencies.",
+    "They have extended family or personal networks who provide emergency financial support, reducing dependency on government.",
+    "The applicant earns additional income from home-based businesses, such as making and selling ice candy, peanut butter, or lumpia.",
+    "The family can pay for electricity and other utilities consistently, without disconnection or crisis borrowing.",
+    "The applicant has access to multiple income strategies (e.g., sari-sari store, construction, sideline sales) indicating resourcefulness and adaptability.",
+    "The respondent can consistently buy medication from pharmacies, not fully dependent on government health centers.",
+    "The family owns and regularly uses internet, smartphones, and appliances for online work and small-scale business.",
+    "Children are enrolled in school and supported with basic school supplies and uniforms.",
+    "The household has access to loans or credit with the ability to repay regularly, not in chronic debt.",
+    "The family owns o stable home with working utilities, not in informal settlements or high-risk areas.",
+    "The household has a relatively strong social support network (e.g., relatives who assist financially.",
+    "The applicant manages to save or stock food and household necessities, showing budgeting skills and resource buffer.",
+    "The household can regularly purchase half a sack of rice or grocery stock in advance.",
+    "Financial security enables one parent to voluntarily stop working for childcare, without jeopardizing the family’s basic needs.",
+    "The family manages hospitalizations or emergencies through internal family resources, not government aid.",
+    "The respondent expresses capability to budget effectively and prioritize expenses without outside help.",
+    "The family is able to financially support relatives during emergencies, not just rely on others.",
+    "The respondent uses budgeting techniques to prioritize food, utilities, and child needs effectively.",
+    "The household pays monthly utility bills (e.g., ₱1,600 for electricity) without needing subsidy or disconnection notices.",
+    "The respondent expresses gratitude for not experiencing extreme poverty, e.g., not needing to borrow rice or go without meals.",
+    "The household has a history of formal employment and connections with local business owners or barangay officials.",
+    "The family can afford check-ups and medicines when needed, even if it requires stretching the budget.",
+    "Both parents earn consistent income from informal work, sustaining household needs independently from any government aid.",
+    "The applicant articulates a sense of control and long-term planning, such as investing in child education or saving for emergencies.",
+    "An applicant who's holding a decision-making role in local governance that may influence program implementation.",
+    "An applicant who's unwilling to comply with the specific conditions."
+  ),
+  category = as.factor(c(rep("Eligible", 50), rep("Non-eligible", 47))),
+  stringsAsFactors = FALSE
+)
+
+# Step 3: Preprocess train data
+train_corpus <- VCorpus(VectorSource(text_data$text))
+train_corpus <- tm_map(train_corpus, content_transformer(tolower))
+train_corpus <- tm_map(train_corpus, removePunctuation)
+train_corpus <- tm_map(train_corpus, removeNumbers)
+train_corpus <- tm_map(train_corpus, removeWords, stopwords("english"))
+train_corpus <- tm_map(train_corpus, stemDocument)
+train_corpus <- tm_map(train_corpus, stripWhitespace)
+
+train_dtm <- DocumentTermMatrix(train_corpus)
+train_dtm <- removeSparseTerms(train_dtm, 0.9)
+train_df <- as.data.frame(as.matrix(train_dtm))
+train_df$category <- text_data$category
+
+# Step 4: Train Naive Bayes model
+model_nb <- naive_bayes(category ~ ., data = train_df)
+
+```
+
+```{r function, echo=FALSE}
+predict_eligibility <- function(new_text, model_nb, dtm) {
+  # Load required libraries
+  library(tm)
+  library(naivebayes)
+  library(knitr)
+
+  new_corpus <- VCorpus(VectorSource(new_text))
+  new_corpus <- tm_map(new_corpus, content_transformer(tolower))
+  new_corpus <- tm_map(new_corpus, removePunctuation)
+  new_corpus <- tm_map(new_corpus, removeNumbers)
+  new_corpus <- tm_map(new_corpus, removeWords, stopwords("english"))
+  new_corpus <- tm_map(new_corpus, stemDocument)
+  new_corpus <- tm_map(new_corpus, stripWhitespace)
+
+  new_dtm <- DocumentTermMatrix(new_corpus, control = list(dictionary = Terms(dtm)))
+  new_df <- as.data.frame(as.matrix(new_dtm))
+
+  pred_class <- predict(model_nb, new_df, type = "class")
+  pred_prob  <- predict(model_nb, new_df, type = "prob")
+
+  max_prob <- apply(pred_prob, 1, max)
+  std_error <- sqrt(max_prob * (1 - max_prob))
+
+  result_df <- data.frame(
+    "Decision" = pred_class,
+    "Probability" = sprintf("%.2f%%", max_prob * 100),
+    "Standard Error" = sprintf("%.4f", std_error)
+  )
+
+  knitr::kable(result_df, caption = "Naive Bayes Predictions with Probabilities (%) and Standard Errors")
+}
+```
+
+```{r test, echo=FALSE}
+
+predict_eligibility(
+  "Mang Jose, the father, works as a fisherman, but his catch is so seasonal and inconsistent that there are often days when the family has to skip meals entirely. Because they never know how much they’ll earn, they are stuck in a constant loop of borrowing money and buying food on credit just to keep the lights on. Thus, the children have had to drop out of school to help out by selling items on the street, and even basic things like vitamins are a luxury they can't afford. On top of everything, they’re buried under old hospital bills and have no insurance. So, a single medical emergency would be a total catastrophe for them. They have no safety net at all, and their daily life is completely consumed by just trying to find enough for the next meal.", 
+  model_nb, train_dtm)
+
+```
